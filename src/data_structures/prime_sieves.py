@@ -812,7 +812,7 @@ class SimplePrimeSieve(object):
         iter_lst = [[p ** x for x in range(p_fact[p] + 1)] for p in p_lst]
         res = set()
         for p_pow_tup in itertools.product(*iter_lst):
-            res.add(functools.reduce(lambda x, y: x * y, p_pow_tup, initial=1))
+            res.add(functools.reduce(lambda x, y: x * y, p_pow_tup, 1))
         return res
     
     def factorisationsGenerator(
@@ -940,7 +940,7 @@ class PrimeSPFsieve(SimplePrimeSieve):
         self,
         n_max: Optional[int]=None,
         use_p_lst: bool=True,
-        sieve_max: Optional[int]=10 ** 7,
+        sieve_max: Optional[int]=10 ** 6,
         prime_search_cycle_size_max: int=10 ** 5,
         #extend_mod6: bool=False,
     ):
