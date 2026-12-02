@@ -368,7 +368,7 @@ class SimplePrimeSieve(object):
         #print(f"self.sieve = {self.sieve}")
         #print(f"self.p_lst = {self.p_lst}")
         #print(f"n_orig = {n_orig}")
-        for p in self.primeGenerator(p_max, sieve_extend_max=0):
+        for p in self.primeGenerator(p_min=0, p_max=p_max, sieve_extend_max=0):
             #print(f"extend sieve p = {p}")
             #if p * p > n_max: break
             for i in range(max(p, (n_orig // p) + 1), (n_max // p) + 1):
@@ -639,6 +639,11 @@ class SimplePrimeSieve(object):
         Args:
             Optional named:
             p_max (int or None): If given as an integer, specifies the
+                    inclusive lower bound on the size of prime numbers
+                    yielded. If not given, or given as None, primes are
+                    yielded starting with the smallest prime (2).
+                Default: None
+            p_max (int or None): If given as an integer, specifies the
                     inclusive upper bound on the size of prime numbers
                     yielded. If not given, or given as None, there is
                     no upper bound on the prime numbers yielded, and
@@ -657,6 +662,7 @@ class SimplePrimeSieve(object):
         Integer (int), with (for integer i) the ith item yielded
         being the ith prime
         """
+        #print(f"Using primeGenerator() with p_min = {p_min}, p_max = {p_max}, sieve_extend_max = {sieve_extend_max}")
         if p_min is None: p_min = 0
         p_min = max(p_min, 2)
         p_max2 = float("inf") if p_max is None else p_max
@@ -675,7 +681,9 @@ class SimplePrimeSieve(object):
         #print(self.sieve)
         #print(getattr(self, "_prime_search_cycle", None))
         if self.use_p_lst:
+            #print("hi")
             i = bisect.bisect_left(self.p_lst, p_min)
+            #print(f"i0 = {i}")
             if p_max is None:
                 for i in range(i, len(self.p_lst)):
                     yield self.p_lst[i]
@@ -683,16 +691,23 @@ class SimplePrimeSieve(object):
                 i_max = bisect.bisect_right(self.p_lst, p_max)
                 for i in range(i, i_max):
                     yield self.p_lst[i]
+                else: i = i_max
                 if p_max < len(self.sieve): return
                 #sieve_extend_max = min(sieve_extend_max, p_max)
             while True:
+                #print("calling extendSieve()")
                 self.extendSieve(n_mx)
+                #print("finished extendSieve()")
+                if i < len(self.p_lst) and self.p_lst[i] < p_min:
+                    i = bisect.bisect_left(self.p_lst, p_min, lo=i)
                 #print(f"p_lst = {self.p_lst}")
-                for i in range(i + 1, len(self.p_lst)):
+                for i in range(i, len(self.p_lst)):
                     yield self.p_lst[i]
+                else: i = len(self.p_lst)
                 if n_mx >= sieve_extend_max: break
                 n_mx = min(n_mx * 10, sieve_extend_max)
-            yield from self._primeGeneratorUsingPrimeSearchCycle(p_min=n_mx + 1, p_max=p_max)
+            #print(f"p_min = {max(p_min, n_mx + 1)}")
+            yield from self._primeGeneratorUsingPrimeSearchCycle(p_min=max(p_min, n_mx + 1), p_max=p_max)
             return
         # Review- find a way to achieve this using a single iterator (so do not need to
         # re-calculate the starting point in the prime search cycle every time the sieve
