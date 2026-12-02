@@ -232,14 +232,16 @@ class SimplePrimeSieve(object):
         p_max: Optional[int]=None,
     ) -> Generator[int, None, None]:
         #print(f"calling _primeGeneratorUsingPrimeSearchCycle() with p_min = {p_min}, p_max = {p_max}")
-        if p_max < p_min: return
-        psc, p_lst, cycle_len, _ = self.getPrimeSearchCycle(isqrt(p_max))
+        p_max2 = None if p_max is None else float("inf")
+        if p_max2 < p_min: return
+        psc, p_lst, cycle_len, _ = self.getPrimeSearchCycle(target=None if p_max is None else isqrt(p_max))
+        
         #print(psc, p_lst, cycle_len)
         p_lst_len_curr = len(p_lst)
         i = bisect.bisect_left(p_lst, p_min)
         for i in itertools.count(i):
             if i >= len(p_lst): break
-            elif p_lst[i] > p_max: return
+            elif p_lst[i] > p_max2: return
             #print(f"yielding prime {p_lst[i]}")
             yield p_lst[i]
             #print(f"resuming generator after yield of prime {p_lst[i]}")
