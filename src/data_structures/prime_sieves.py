@@ -13,6 +13,7 @@ from typing import (
 import bisect
 import functools
 import itertools
+import math
 import random
 import time
 
@@ -589,6 +590,33 @@ class SimplePrimeSieve(object):
         #    if not n % p:
         #        return False
         return True
+
+    def nextLargerPrime(self, num: int) -> int:
+        """
+        Calculates the smallest prime number that is strictly greater
+        than num.
+
+        Args:
+            Required positional:
+            num (int): The number giving the exclusive lower bound on
+                    the prime number to be returned.
+
+        Returns:
+        Integer (int) giving the smallest prime number that is strictly
+        greater than num.
+        """
+        if num < 2: return 2
+        if self.use_p_lst and num < self.p_lst[-1]:
+            i = bisect.bisect_right(self.p_lst, num)
+            return self.p_lst[i]
+        return next(
+            iter(
+                self._primeGeneratorUsingPrimeSearchCycle(
+                    p_min=math.floor(num) + 1,
+                    p_max=None,
+                )
+            )
+        )
 
     def primeGenerator(
         self,
