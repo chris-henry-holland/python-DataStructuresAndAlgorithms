@@ -232,7 +232,7 @@ class SimplePrimeSieve(object):
         p_max: Optional[int]=None,
     ) -> Generator[int, None, None]:
         #print(f"calling _primeGeneratorUsingPrimeSearchCycle() with p_min = {p_min}, p_max = {p_max}")
-        p_max2 = None if p_max is None else float("inf")
+        p_max2 = float("inf") if p_max is None else p_max
         if p_max2 < p_min: return
         psc, p_lst, cycle_len, _ = self.getPrimeSearchCycle(target=None if p_max is None else isqrt(p_max))
         
