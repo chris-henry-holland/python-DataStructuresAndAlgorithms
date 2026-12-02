@@ -622,6 +622,7 @@ class SimplePrimeSieve(object):
 
     def primeGenerator(
         self,
+        p_min: Optional[int]=None,
         p_max: Optional[int]=None,
         sieve_extend_max: Optional[int]=None,
     ) -> Generator[int, None, None]:
@@ -656,13 +657,15 @@ class SimplePrimeSieve(object):
         Integer (int), with (for integer i) the ith item yielded
         being the ith prime
         """
+        if p_min is None: p_min = 0
+        p_min = max(p_min, 2)
+        p_max2 = float("inf") if p_max is None else p_max
+        if p_max2 < p_min: return
         #if not self.use_p_lst:
         #    return NotImplementedError(
         #        "This method requires the SimplePrimeSieve "
         #        "object to have use_p_lst set to True."
         #    )
-        
-        p_max2 = float("inf") if p_max is None else p_max
         if p_max2 < 2: return
         sieve_extend_max = self.sieve_max if sieve_extend_max is None else min(sieve_extend_max, self.sieve_max)
         sieve_extend_max = min(sieve_extend_max, p_max2)
@@ -672,33 +675,46 @@ class SimplePrimeSieve(object):
         #print(self.sieve)
         #print(getattr(self, "_prime_search_cycle", None))
         if self.use_p_lst:
+            i = bisect.bisect_left(self.p_lst, p_min)
             if p_max is None:
-                for i, p in enumerate(self.p_lst):
-                    yield p
+                for i in range(i, len(self.p_lst)):
+                    yield self.p_lst[i]
             else:
                 i_max = bisect.bisect_right(self.p_lst, p_max)
-                for i in range(i_max):
+                for i in range(i, i_max):
                     yield self.p_lst[i]
                 if p_max < len(self.sieve): return
                 #sieve_extend_max = min(sieve_extend_max, p_max)
-        else:
-            for p in self._primeGeneratorUsingPrimeSearchCycle(0, len(self.sieve) - 1):
-                if self._isPrimeFromSieve(p): yield p
-            #print(self._prime_search_cycle)
-            #yield 2
-            #for p in range(3, min(p_max2, len(self.sieve)), 2):
-            #    if self._isPrimeFromSieve(p):
-            #        yield p
-        #print("hi1")
-        #print(f"i = {i}")
-        #n_mx = 10 ** (math.ceil(math.log(len(self.sieve) - 1, 10)) + 1)
+            while True:
+                self.extendSieve(n_mx)
+                #print(f"p_lst = {self.p_lst}")
+                for i in range(i + 1, len(self.p_lst)):
+                    yield self.p_lst[i]
+                if n_mx >= sieve_extend_max: break
+                n_mx = min(n_mx * 10, sieve_extend_max)
+            yield from self._primeGeneratorUsingPrimeSearchCycle(p_min=n_mx + 1, p_max=p_max)
+            return
+        # Review- find a way to achieve this using a single iterator (so do not need to
+        # re-calculate the starting point in the prime search cycle every time the sieve
+        # is extended)
+        for p in self._primeGeneratorUsingPrimeSearchCycle(p_min=p_min, p_max=len(self.sieve) - 1):
+            if self._isPrimeFromSieve(p): yield p
         while True:
             self.extendSieve(n_mx)
             #print(f"p_lst = {self.p_lst}")
-            for i in range(i + 1, len(self.p_lst)):
-                yield self.p_lst[i]
+            for p in self._primeGeneratorUsingPrimeSearchCycle(p_min=p_min, p_max=len(self.sieve) - 1):
+                yield p
             if n_mx >= sieve_extend_max: break
             n_mx = min(n_mx * 10, sieve_extend_max)
+        #print(self._prime_search_cycle)
+        #yield 2
+        #for p in range(3, min(p_max2, len(self.sieve)), 2):
+        #    if self._isPrimeFromSieve(p):
+        #        yield p
+        #print("hi1")
+        #print(f"i = {i}")
+        #n_mx = 10 ** (math.ceil(math.log(len(self.sieve) - 1, 10)) + 1)
+        
         #print("hi2")
         #print(f"n_mx = {n_mx}")
         yield from self._primeGeneratorUsingPrimeSearchCycle(p_min=n_mx + 1, p_max=p_max)
