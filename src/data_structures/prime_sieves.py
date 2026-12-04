@@ -277,14 +277,14 @@ class SimplePrimeSieve(object):
             for i in range(i0, len(psc)):
                 p = num0 + psc[i]
                 #print(f"prime candidate = {p}")
-                if primeTest(p):
-                    #print(f"yielding prime {p}")
-                    yield p
-                    #print(f"resuming generator after yield of prime {p}")
-                    # Guard against changes to prime search cycle between yields
-                    if len(p_lst) != p_lst_len_curr:
-                        yield from self._primeGeneratorUsingPrimeSearchCycle(p + 1, p_max)
-                        return
+                if not primeTest(p): continue
+                #print(f"yielding prime {p}")
+                yield p
+                #print(f"resuming generator after yield of prime {p}")
+                # Guard against changes to prime search cycle between yields
+                if len(p_lst) != p_lst_len_curr:
+                    yield from self._primeGeneratorUsingPrimeSearchCycle(p + 1, p_max)
+                    return
             i0 = 0
         # Note- can only reach here if p_max is an integer
         r2 = (p_max % cycle_len)
@@ -293,14 +293,83 @@ class SimplePrimeSieve(object):
         #print(f"p_max = {p_max}, num0 = {num0}, i2 = {i2}, psc = {psc}")
         for i in range(i0, i2):
             p = num0 + psc[i]
-            if primeTest(p):
+            if not primeTest(p): continue
+            #print(f"yielding prime {p}")
+            yield p
+            #print(f"resuming generator after yield of prime {p}")
+            # Guard against changes to prime search cycle between yields
+            if len(p_lst) != p_lst_len_curr:
+                yield from self._primeGeneratorUsingPrimeSearchCycle(p + 1, p_max)
+                return
+        return
+
+    def _reversePrimeGeneratorUsingPrimeSearchCycle(
+        self,
+        p_max: int,
+        p_min: int=0,
+    ) -> Generator[int, None, None]:
+        # TODO
+        #print(f"calling _primeGeneratorUsingPrimeSearchCycle() with p_min = {p_min}, p_max = {p_max}")
+        #p_max2 = float("inf") if p_max is None else p_max
+        p_min = max(p_min, 2)
+        
+        if p_max < p_min: return
+
+        psc_mx = isqrt(p_max)
+        psc, p_lst, cycle_len, _ = self.getPrimeSearchCycle(target=None if p_max is None else psc_mx)
+        #print(f"psc = {psc}, p_lst = {p_lst}, cycle_len = {cycle_len}")
+        r_max = p_max % cycle_len
+        num0_max = p_max - r_max
+
+        p_lst_len_curr = len(p_lst)
+
+        def primeTest(p: int) -> bool:
+            return self.isPrime(
+                p,
+                extend_sieve=False,
+                extend_sieve_sqrt=False,
+                use_miller_rabin_screening=True,
+                n_miller_rabin_trials=10,
+            )
+
+        i_mx = bisect.bisect_right(psc, r_max)
+        #print(f"r_max = {r_max}, i_mx = {i_mx}")
+        #print(f"num0 = {num0}, i0 = {i0}, psc = {psc}")
+        num0_it = range(num0_max, p_min, -cycle_len)
+        for num0 in num0_it:
+            for i in reversed(range(i_mx)):
+                p = num0 + psc[i]
+                #print(f"prime candidate = {p}")
+                if not primeTest(p): continue
                 #print(f"yielding prime {p}")
                 yield p
                 #print(f"resuming generator after yield of prime {p}")
                 # Guard against changes to prime search cycle between yields
                 if len(p_lst) != p_lst_len_curr:
-                    yield from self._primeGeneratorUsingPrimeSearchCycle(p + 1, p_max)
+                    yield from self._reversePrimeGeneratorUsingPrimeSearchCycle(p_max=p - 1, p_min=p_min)
                     return
+            i_mx = len(psc)
+        r0 = (p_min % cycle_len)
+        num0 = p_min - r0
+        i_mn = bisect.bisect_left(psc, r0)
+        #print(f"num0 = {num0}, i_mn = {i_mn}, i_mx = {i_mx}")
+        #print(f"p_max = {p_max}, num0 = {num0}, i2 = {i2}, psc = {psc}")
+        for i in reversed(range(i_mn, i_mx)):
+            p = num0 + psc[i]
+            if not primeTest(p): continue
+            #print(f"yielding prime {p}")
+            yield p
+            #print(f"resuming generator after yield of prime {p}")
+            # Guard against changes to prime search cycle between yields
+            if len(p_lst) != p_lst_len_curr:
+                yield from self._primeGeneratorUsingPrimeSearchCycle(p_max=p - 1, p_min=p_min)
+                return
+
+        
+        j_mn = bisect.bisect_left(p_lst, p_min)
+        j_mx = bisect.bisect_right(p_lst, p_max, lo=j_mn)
+        for j in reversed(range(j_mn, j_mx)):
+            yield p_lst[j]
         return
 
     def initialiseSieve(self) -> None:
@@ -593,14 +662,14 @@ class SimplePrimeSieve(object):
         #        return False
         return True
 
-    def nextLargerPrime(self, num: int) -> int:
+    def nextLargerPrime(self, num: Real) -> int:
         """
         Calculates the smallest prime number that is strictly greater
         than num.
 
         Args:
             Required positional:
-            num (int): The number giving the exclusive lower bound on
+            num (int/float): The number giving the exclusive lower bound on
                     the prime number to be returned.
 
         Returns:
@@ -612,13 +681,108 @@ class SimplePrimeSieve(object):
             i = bisect.bisect_right(self.p_lst, num)
             return self.p_lst[i]
         return next(
-            iter(
-                self._primeGeneratorUsingPrimeSearchCycle(
-                    p_min=math.floor(num) + 1,
-                    p_max=None,
-                )
+            self._primeGeneratorUsingPrimeSearchCycle(
+                p_min=math.floor(num) + 1,
+                p_max=None,
             )
         )
+
+    def nextSmallerPrime(self, num: Real) -> int:
+        """
+        Calculates the largest prime number that is strictly less
+        than num.
+
+        Args:
+            Required positional:
+            num (int/float): The number giving the exclusive upper bound on
+                    the prime number to be returned.
+
+        Returns:
+        Integer (int) giving the smallest prime number that is strictly
+        less than num or -1 if no such prime exists.
+        """
+        if num <= 2: return -1
+        p_min = len(self.sieve) * self.use_p_lst
+        #print(self.sieve)
+        #print(f"p_min = {p_min}")
+        try:
+            res = next(
+                self._reversePrimeGeneratorUsingPrimeSearchCycle(
+                    p_max=math.ceil(num) - 1,
+                    p_min=p_min,
+                )
+            )
+            #print("hi")
+            return res
+        except StopIteration:
+            if not self.use_p_lst: return -1
+        j = bisect.bisect_left(self.p_lst, num) - 1
+        return self.p_lst[j] if j >= 0 else -1
+        """
+        num0 = p_min - r
+        i0 = bisect.bisect_left(psc, r)
+        #print(f"num0 = {num0}, i0 = {i0}, psc = {psc}")
+        num0_it = itertools.count(num0, step=cycle_len) if p_max is None else range(num0, p_max - cycle_len + 1, cycle_len)
+        for num0 in num0_it:
+            for i in range(i0, len(psc)):
+                p = num0 + psc[i]
+                #print(f"prime candidate = {p}")
+                if primeTest(p):
+                    #print(f"yielding prime {p}")
+                    yield p
+                    #print(f"resuming generator after yield of prime {p}")
+                    # Guard against changes to prime search cycle between yields
+                    if len(p_lst) != p_lst_len_curr:
+                        yield from self._primeGeneratorUsingPrimeSearchCycle(p + 1, p_max)
+                        return
+            i0 = 0
+        # Note- can only reach here if p_max is an integer
+        r2 = (p_max % cycle_len)
+        num0 = p_max - r2
+        i2 = bisect.bisect_right(psc, r2)
+        #print(f"p_max = {p_max}, num0 = {num0}, i2 = {i2}, psc = {psc}")
+        for i in range(i0, i2):
+            p = num0 + psc[i]
+            if primeTest(p):
+                #print(f"yielding prime {p}")
+                yield p
+                #print(f"resuming generator after yield of prime {p}")
+                # Guard against changes to prime search cycle between yields
+                if len(p_lst) != p_lst_len_curr:
+                    yield from self._primeGeneratorUsingPrimeSearchCycle(p + 1, p_max)
+                    return
+        return
+        """
+
+    def getSmallestPrimeFactor(self, n: int) -> int:
+        """
+        Gives the smallest prime factor of a strictly positive integer.
+        Accomplishes this using the sieve (so will extend the sieve
+        to that number if not already covering that number).
+
+        Args:
+            Required positional:
+            n (int): The strictly positive integer whose smallest
+                    prime factor is to be found.
+        
+        Returns:
+        Integer (int) giving the smallest prime factor of n if n
+        is greater than 1, otherwise -1 (signifying that the
+        number has no prime factors).
+        """
+        if n <= 1: return -1
+        if self.isPrime(
+            n,
+            extend_sieve=False,
+            extend_sieve_sqrt=False,
+            use_miller_rabin_screening=True,
+            n_miller_rabin_trials=10,
+        ):
+            return n
+        n_sqrt = isqrt(n)
+        for p in self.primeGenerator(p_min=None, p_max=n_sqrt):
+            if not n % p: break
+        return p
 
     def primeGenerator(
         self,
@@ -638,7 +802,7 @@ class SimplePrimeSieve(object):
         
         Args:
             Optional named:
-            p_max (int or None): If given as an integer, specifies the
+            p_min (int or None): If given as an integer, specifies the
                     inclusive lower bound on the size of prime numbers
                     yielded. If not given, or given as None, primes are
                     yielded starting with the smallest prime (2).
@@ -1152,6 +1316,9 @@ class PrimeSPFsieve(SimplePrimeSieve):
         is greater than 1, otherwise -1 (signifying that the
         number has no prime factors).
         """
+        if n <= 1: return -1
+        if n > self.sieve_max:
+            return super().getSmallestPrimeFactor(n)
         self.extendSieve(n)
         return self.sieve[n][0]
 
