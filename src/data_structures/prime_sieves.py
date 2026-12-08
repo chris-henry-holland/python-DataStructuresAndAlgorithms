@@ -791,14 +791,14 @@ class SimplePrimeSieve(object):
         sieve_extend_max: Optional[int]=None,
     ) -> Generator[int, None, None]:
         """
-        Generates the primes in order of increasing size that do not
-        exceed p_max (if this is provided). Given that there are infinitely
-        many prime numbers, if p_max is not given, this generator does
-        not terminate by itself, so any loop utilising this generator
-        must contain a break or return statement.
-        Note that this generator can only be used if on instatiation
-        of the SimplePrimeSieve object the option use_p_lst was set
-        to True.
+        Generates the primes in order of increasing size, from the smallest
+        prime no less than p_min (or, if p_min is not given, the smallest
+        prime 2). If p_max is provided as an integer, the primes up to the
+        largest prime not exceeding p_max. If p_max is not provided or is
+        given as None, there is no upper bound on the primes yielded. In
+        this case, given that there are infinitely many prime numbers,
+        this generator does  not terminate by itself, so any loop utilising
+        this generator must contain a break or return statement.
         
         Args:
             Optional named:
@@ -831,12 +831,6 @@ class SimplePrimeSieve(object):
         p_min = max(p_min, 2)
         p_max2 = float("inf") if p_max is None else p_max
         if p_max2 < p_min: return
-        #if not self.use_p_lst:
-        #    return NotImplementedError(
-        #        "This method requires the SimplePrimeSieve "
-        #        "object to have use_p_lst set to True."
-        #    )
-        if p_max2 < 2: return
         sieve_extend_max = self.sieve_max if sieve_extend_max is None else min(sieve_extend_max, self.sieve_max)
         sieve_extend_max = min(sieve_extend_max, p_max2)
 
@@ -901,6 +895,58 @@ class SimplePrimeSieve(object):
         return
         
     
+    def reversePrimeGenerator(
+            self,
+            p_max: int,
+            p_min: Optional[int]=None,
+            sieve_extend_max: Optional[int]=None,
+        ) -> Generator[int, None, None]:
+            """
+            Generates the primes in order of decreasing size, starting with
+            the largest prime that does not exceed p_max and ending with
+            the smallest prime no less than p_min (or, if p_min is not given,
+            the smallest prime 2).
+            
+            Args:
+                Required positional:
+                p_max (int or None): Specifies the inclusive upper bound
+                        on the size of prime numbers yielded.
+
+                Optional named:
+                p_min (int or None): If given as an integer, specifies the
+                        inclusive lower bound on the size of prime numbers
+                        yielded. If not given, or given as None, primes are
+                        yielded starting with the smallest prime (2).
+                    Default: None
+                sieve_extend_max (int or None): If given as an integer no
+                        greater than the attribute sieve_max, specifies
+                        the maximum number the prime sieve is permitted
+                        to be extended when generating primes. If not given,
+                        given as None, or given as an integer exceeding the
+                        attribute sieve_max, then the sieve will be permitted
+                        to extend up to the attribute sieve_max.
+    
+            Yields:
+            Integer (int), with (for integer i) the ith item yielded
+            being the ith prime
+            """
+            #print(f"Using primeGenerator() with p_min = {p_min}, p_max = {p_max}, sieve_extend_max = {sieve_extend_max}")
+            if p_min is None: p_min = 0
+            p_min = max(p_min, 2)
+            p_max2 = float("inf") if p_max is None else p_max
+            if p_max2 < p_min: return
+            sieve_extend_max = self.sieve_max if sieve_extend_max is None else min(sieve_extend_max, self.sieve_max)
+            sieve_extend_max = min(sieve_extend_max, p_max2)
+            self.extendSieve(sieve_extend_max)
+            p_min2 = max(p_min, len(self.sieve)) if self.use_p_lst else p_min
+            yield from self._reversePrimeGeneratorUsingPrimeSearchCycle(p_max, p_min=p_min2)
+            if not self.use_p_lst: return
+            j_mn = bisect.bisect_left(self.p_lst, p_min)
+            j_mx = bisect.bisect_left(self.p_lst, p_min2)
+            for j in reversed(range(j_mn, j_mx)):
+                yield self.p_lst[j]
+            return
+
     def primeCountingFunction(self, n: Union[int, float]) -> int:
         """
         Gives the number of prime numbers less than or equal to a given
